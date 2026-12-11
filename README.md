@@ -5,7 +5,10 @@ Short links to the projects of Yury Slinkin. Type `slnknrr-dev.github.io/public-
 <!--
 Format, checked by build.mjs on every push (an error names the line):
   - [name](target) - text          a short link: /public-link-for-seo/name → target
-  [word](target) inside the text   a nested short link /public-link-for-seo/name/word, when word is one name-like word
+  - [name](target) ([alias](target) [alias](target)) - text
+                                   the same with more names: /public-link-for-seo/alias → its target
+  [word](target) inside the text   a nested short link /public-link-for-seo/name/word, when word is one name-like word;
+                                   every alias gets it too: /public-link-for-seo/alias/word
 Names: a-z, 0-9, ".", "_", "-", starting with a letter or a digit; each one once.
 -->
 

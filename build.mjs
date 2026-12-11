@@ -8,7 +8,10 @@
 //   paragraph                        text; the first one is the page description
 //   ## Group                         a group of links
 //   - [name](target) - text          a short link: <BASE>name → target
-//   [word](target) inside the text  a nested short link <BASE>name/word → target, when word is name-like
+//   - [name](target) ([alias](target) [alias](target)) - text
+//                                    the same with more names: <BASE>alias → its target
+//   [word](target) inside the text  a nested short link <BASE>name/word → target, when word is name-like;
+//                                    every alias gets it too: <BASE>alias/word
 //   <!-- … -->                       not shown
 // Inline: [text](url), `code`, **bold**.
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -64,23 +67,42 @@ function parse(text) {
 }
 
 function item(text, n, doc) {
-	const m = /^\[([^\]]+)\]\(([^)\s]+)\)\s+-\s+(.+)$/.exec(text);
-	if (!m) fail(n, 'a list item is "- [name](target) - text"');
-	const [, name, target, rest] = m;
-	if (!NAME.test(name)) fail(n, `"${name}": a name is a-z, 0-9, ".", "_", "-", starting with a letter or a digit`);
-	if (RESERVED.indexOf(name) >= 0) fail(n, `"${name}" is reserved`);
+	const head = /^\[([^\]]+)\]\(([^)\s]+)\)/.exec(text);
+	if (!head) fail(n, 'a list item is "- [name](target) - text" or "- [name](target) ([alias](target) …) - text"');
+	const [, name, target] = head;
+	let also, rest, m, after = text.slice(head[0].length);
+	if ((m = /^\s+-\s+(.+)$/.exec(after))) rest = m[1];
+	else if ((m = /^\s+\(((?:\s*\[[^\]]+\]\([^)\s]+\))+)\s*\)\s+-\s+(.+)$/.exec(after))) [, also, rest] = m;
+	else if (/^\s+\(/.test(after)) fail(n, 'inside "( )" only [alias](target) links, separated by spaces, then " - text"');
+	else fail(n, 'a list item is "- [name](target) - text" or "- [name](target) ([alias](target) …) - text"');
+	shortName(name, n);
 	url(target, n);
-	const it = { name, target, text: rest, nested: [], line: n };
-	add(doc, name, target, plain(rest), n);
+	const aliases = [];
+	if (also !== undefined) {
+		for (const a of also.matchAll(LINK)) {
+			shortName(a[1], n);
+			url(a[2], n);
+			aliases.push({ name: a[1], target: a[2] });
+		}
+	}
+	const it = { name, target, aliases, text: rest, nested: [], line: n };
+	const description = plain(rest);
+	add(doc, name, target, description, n);
+	for (const a of aliases) add(doc, a.name, a.target, description, n);
 	for (const l of rest.matchAll(LINK)) {
 		url(l[2], n);
 		if (!NAME.test(l[1])) continue;
-		const path = name + '/' + l[1];
-		if (it.nested.some(x => x.name === l[1])) fail(n, `"${path}" twice`);
+		if (it.nested.some(x => x.name === l[1])) fail(n, `"${name}/${l[1]}" twice`);
 		it.nested.push({ name: l[1], target: l[2] });
-		add(doc, path, l[2], plain(rest), n);
+		// a nested link belongs to the name and to every alias of it
+		for (const owner of [name, ...aliases.map(a => a.name)]) add(doc, owner + '/' + l[1], l[2], description, n);
 	}
 	return it;
+}
+
+function shortName(name, n) {
+	if (!NAME.test(name)) fail(n, `"${name}": a name is a-z, 0-9, ".", "_", "-", starting with a letter or a digit`);
+	if (RESERVED.indexOf(name) >= 0) fail(n, `"${name}" is reserved`);
 }
 
 function add(doc, path, target, description, n) {
@@ -140,6 +162,9 @@ const CSS = `
   .short { font: 700 17px/1.3 var(--mono); text-decoration: none; color: var(--fg); word-break: break-all; }
   .short span { color: var(--muted); font-weight: 400; }
   .short:hover { color: var(--accent); }
+  .also { grid-column: 1 / -1; margin: -2px 0 0; font: 13px/1.4 var(--mono); color: var(--muted); }
+  .also a { color: var(--muted); text-decoration: none; margin-left: 4px; }
+  .also a:hover { color: var(--accent); }
   .desc { grid-column: 1 / -1; color: var(--muted); margin: 0; }
   .nested { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
   .nested a { font: 12.5px/1 var(--mono); padding: 6px 8px; border: 1px solid var(--line); text-decoration: none; color: var(--muted); }
@@ -194,6 +219,7 @@ function index(doc) {
 		for (const it of b.items) {
 			body.push(`<li><a class="short" href="${BASE}${esc(it.name)}"><span>/</span>${esc(it.name)}</a>` +
 				`<button class="copy" type="button" data-url="${esc(short(it.name))}">copy link</button>` +
+				(it.aliases.length ? '<p class="also">also ' + it.aliases.map(a => `<a href="${BASE}${esc(a.name)}" title="${esc(a.target)}">/${esc(a.name)}</a>`).join(' ') + '</p>' : '') +
 				`<p class="desc">${inline(it.text)}</p>` +
 				(it.nested.length ? '<div class="nested">' + it.nested.map(x => `<a href="${BASE}${esc(it.name)}/${esc(x.name)}" title="${esc(x.target)}">/${esc(it.name)}/${esc(x.name)}</a>`).join('') + '</div>' : '') +
 				'</li>');
