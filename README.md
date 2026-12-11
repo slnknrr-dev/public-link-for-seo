@@ -1,0 +1,17 @@
+# slnknrr links
+
+Short links to the projects of Yury Slinkin. Type `slnknrr-dev.github.io/public-link-for-seo/` and a name from the list, and you are there: `slnknrr-dev.github.io/public-link-for-seo/crypto-lib.js`, `…/crypto-lib.js/tools`. Case and small typos do not matter.
+
+<!--
+Format, checked by build.mjs on every push (an error names the line):
+  - [name](target) - text          a short link: /public-link-for-seo/name → target
+  [word](target) inside the text   a nested short link /public-link-for-seo/name/word, when word is one name-like word
+Names: a-z, 0-9, ".", "_", "-", starting with a letter or a digit; each one once.
+-->
+
+## JavaScript
+
+- [crypto-lib.js](https://slnknrr-dev.github.io/cryptojs-lib-in-javascript-for-frontend-and-pm_npm/) - [demo](https://slnknrr-dev.github.io/cryptojs-lib-in-javascript-for-frontend-and-pm_npm/) and [tools](https://slnknrr-dev.github.io/cryptojs-lib-in-javascript-for-frontend-and-pm_npm/tools.html) of the Web Crypto API for pages without HTTPS, with the post-quantum algorithms of the Modern Algorithms draft; [source](https://github.com/slnknrr-dev/cryptojs-lib-in-javascript-for-frontend-and-pm_npm)
+- [slider.js](https://slnknrr-dev.github.io/sliderjs-lib-in-javascript-for-frontend/) - [demo](https://slnknrr-dev.github.io/sliderjs-lib-in-javascript-for-frontend/) of a zero-config slider that works with any markup, one file with no dependencies; [source](https://github.com/slnknrr-dev/sliderjs-lib-in-javascript-for-frontend)
+
+Code: MIT. Text: CC BY-SA 4.0.
