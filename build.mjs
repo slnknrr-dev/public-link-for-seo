@@ -13,6 +13,8 @@
 //   [word](target) inside the text  a nested short link <BASE>name/word → target, when word is name-like;
 //                                    every alias gets it too: <BASE>alias/word
 //   <!-- … -->                       not shown
+// The fragment of a short link: #anchor stays a fragment of the target, #/path and #/path#anchor
+// become a path (and an anchor) under the target (JOIN below).
 // Inline: [text](url), `code`, **bold**.
 //
 // proofs/README.md → <BASE>proofs/, the same headings and paragraphs; a list item is an account:
@@ -274,6 +276,20 @@ function proofsPage(doc) {
 	return page({ title: plain(doc.title), description: first ? plain(first.text) : plain(doc.title), body: body.join('\n'), head: relMe(doc.proofs) });
 }
 
+// The target with the fragment of the short link, in the browser (ES5: it runs on any page):
+//   #anchor          → target#anchor            (a fragment stays a fragment)
+//   #/path           → target/path              (a path under the target)
+//   #/path#anchor    → target/path#anchor
+// The path goes before the query of the target. A target that has its own #fragment keeps it, and the
+// fragment of the short link is dropped.
+const JOIN = `function join(t, h) {
+  if (!h || h === '#' || t.indexOf('#') >= 0) return t;
+  if (h.slice(0, 2) !== '#/') return t + h;
+  var rest = h.slice(2), i = rest.indexOf('#'), path = i < 0 ? rest : rest.slice(0, i), anchor = i < 0 ? '' : rest.slice(i);
+  var q = t.indexOf('?'), base = q < 0 ? t : t.slice(0, q), query = q < 0 ? '' : t.slice(q);
+  return base.replace(/\\/+$/, '') + '/' + path + query + anchor;
+}`;
+
 // The redirect: a script first (it keeps #fragment), meta refresh without one, a link when both are off.
 // Title and Open Graph from the list, for the previews of messengers that read no script and follow no refresh.
 function redirect(l) {
@@ -282,7 +298,8 @@ function redirect(l) {
 <head>
 <meta charset="utf-8">
 <title>${esc(l.path)}</title>
-<script>(function (t) { location.replace(t + (location.hash && t.indexOf('#') < 0 ? location.hash : '')); })(${json(l.target)});</script>
+<script>${JOIN}
+location.replace(join(${json(l.target)}, location.hash));</script>
 <meta http-equiv="refresh" content="0; url=${esc(l.target)}">
 <link rel="canonical" href="${esc(l.target)}">
 <meta name="description" content="${esc(l.description)}">
@@ -328,7 +345,8 @@ function notFound(doc) {
       }
       return d[a.length][b.length];
     };
-    var go = function (k) { location.replace(LINKS[k] + (location.hash && LINKS[k].indexOf('#') < 0 ? location.hash : '')); };
+    ${JOIN.replace(/\n/g, '\n    ')}
+    var go = function (k) { location.replace(join(LINKS[k], location.hash)); };
     var keys = Object.keys(LINKS), low = p.toLowerCase(), sq = squash(p), k, i;
     for (i = 0; i < keys.length; i++) if (keys[i].toLowerCase() === low) return go(keys[i]);
     var same = keys.filter(function (k) { return squash(k) === sq; });

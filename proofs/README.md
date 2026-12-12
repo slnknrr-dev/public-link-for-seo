@@ -10,7 +10,7 @@ Any label; the url is an absolute http(s) address, each one once.
 
 ## Sites
 
-- [slnknrr.xyz](https://slnknrr.xyz/) - the personal site; links to [GitHub](https://github.com/slnknrr-dev), [Codeberg](https://codeberg.org/slnknrr), [npm](https://www.npmjs.com/~slnknrr), [LinkedIn](https://linkedin.com/in/slnknrrdev) and [kimigae.tech](https://kimigae.tech)
+- [slnknrr.xyz](https://slnknrr.xyz/) - the personal site, also at the short link [personal-site](https://slnknrr-dev.github.io/public-link/personal-site); links to [GitHub](https://github.com/slnknrr-dev), [Codeberg](https://codeberg.org/slnknrr), [npm](https://www.npmjs.com/~slnknrr), [LinkedIn](https://linkedin.com/in/slnknrrdev) and [kimigae.tech](https://kimigae.tech)
 - [kimigae.tech](https://kimigae.tech) - the studio, with Yury Slinkin as lead developer; linked from [slnknrr.xyz](https://slnknrr.xyz/)
 
 ## Accounts
