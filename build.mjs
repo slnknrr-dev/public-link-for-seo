@@ -1,7 +1,7 @@
 // Build the site from README.md: the page itself, a redirect for every short link, and a 404 page that
 // finds the link meant when a name is typed from memory (another case, a missing dot, a small typo).
 // usage: node build.mjs            → _site/
-//   BASE=/path/ node build.mjs     another path of the site (default /public-link-for-seo/)
+//   BASE=/path/ node build.mjs     another path of the site (default /public-link/)
 //
 // README.md, read strictly; anything else in a list is an error with its line number:
 //   # Title                          the page title
@@ -14,24 +14,31 @@
 //                                    every alias gets it too: <BASE>alias/word
 //   <!-- … -->                       not shown
 // Inline: [text](url), `code`, **bold**.
+//
+// proofs/README.md → <BASE>proofs/, the same headings and paragraphs; a list item is an account:
+//   - [account](url) - where it links back      any label; every url once; the link carries rel="me"
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 
-const BASE = process.env.BASE || '/public-link-for-seo/';
+const BASE = process.env.BASE || '/public-link/';
 const ORIGIN = 'https://slnknrr-dev.github.io';
 const NAME = /^[a-z0-9][a-z0-9._-]*$/;
-const RESERVED = ['index.html', '404.html'];
+const RESERVED = ['index.html', '404.html', 'proofs'];
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
 
-// ---------- reading README.md
+// ---------- reading README.md and proofs/README.md
+
+let FILE = 'README.md';
 
 function fail(line, message) {
-	console.error(`README.md:${line}: ${message}`);
+	console.error(`${FILE}:${line}: ${message}`);
 	process.exit(1);
 }
 
-function parse(text) {
+function parse(file, kind) {
+	FILE = file;
+	const text = readFileSync(file, 'utf8');
 	const lines = text.replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, '')).split('\n');
-	const doc = { title: '', blocks: [], links: [] };
+	const doc = { title: '', blocks: [], links: [], proofs: [] };
 	let para = null, group = null;
 	const end = () => { para = null; };
 	lines.forEach((raw, i) => {
@@ -49,7 +56,7 @@ function parse(text) {
 		} else if (/^[-*] /.test(line)) {
 			end();
 			if (!group) fail(n, 'a list item before the first "## " group');
-			group.items.push(item(line.slice(2).trim(), n, doc));
+			group.items.push((kind === 'proofs' ? proof : item)(line.slice(2).trim(), n, doc));
 		} else if (/^#/.test(line)) {
 			fail(n, 'only "# " and "## " headings are read');
 		} else if (/^\s/.test(line) && group && group.items.length && !para) {
@@ -62,8 +69,21 @@ function parse(text) {
 		}
 	});
 	if (!doc.title) fail(1, 'no "# " title');
-	if (!doc.links.length) fail(1, 'no short links');
+	if (kind === 'proofs' ? !doc.proofs.length : !doc.links.length) fail(1, kind === 'proofs' ? 'no accounts' : 'no short links');
 	return doc;
+}
+
+function proof(text, n, doc) {
+	const m = /^\[([^\]]+)\]\(([^)\s]+)\)\s+-\s+(.+)$/.exec(text);
+	if (!m) fail(n, 'a list item is "- [account](url) - where it links back"');
+	const [, label, target, rest] = m;
+	url(target, n);
+	for (const l of rest.matchAll(LINK)) url(l[2], n);
+	const other = doc.proofs.find(p => p.target === target);
+	if (other) fail(n, `"${target}" is already on line ${other.line}`);
+	const it = { label, target, text: rest, line: n };
+	doc.proofs.push(it);
+	return it;
 }
 
 function item(text, n, doc) {
@@ -187,7 +207,7 @@ const THEME_BUTTON = `<button class="theme" type="button" aria-label="Toggle lig
   var d = document.documentElement, dark = d.getAttribute('data-theme') ? d.getAttribute('data-theme') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   d.setAttribute('data-theme', dark ? 'light' : 'dark'); try { localStorage.setItem('links-theme', dark ? 'light' : 'dark'); } catch (e) {}">◐</button>`;
 
-function page({ title, description, body, script = '' }) {
+function page({ title, description, body, script = '', head = '' }) {
 	return `<!doctype html>
 <html lang="en">
 <head>
@@ -195,7 +215,7 @@ function page({ title, description, body, script = '' }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-${THEME}
+${head}${THEME}
 <style>${CSS}</style>
 </head>
 <body>
@@ -203,14 +223,14 @@ ${THEME}
 <main><div class="wrap">
 ${body}
 </div></main>
-<footer><div class="wrap">Built from <a href="https://github.com/slnknrr-dev/public-link-for-seo">README.md</a>.</div></footer>
+<footer><div class="wrap">Built from <a href="https://github.com/slnknrr-dev/public-link">README.md</a>. <a href="${BASE}proofs/">Proofs</a>.</div></footer>
 ${script}
 </body>
 </html>
 `;
 }
 
-function index(doc) {
+function index(doc, proofs) {
 	const first = doc.blocks.find(b => b.type === 'p');
 	const body = [`<h1>${inline(doc.title)}</h1>`];
 	for (const b of doc.blocks) {
@@ -233,7 +253,25 @@ function index(doc) {
     navigator.clipboard.writeText(b.dataset.url).then(function () { b.textContent = 'copied'; setTimeout(function () { b.textContent = 'copy link'; }, 1200); });
   });
 </script>`;
-	return page({ title: plain(doc.title), description: first ? plain(first.text) : plain(doc.title), body: body.join('\n'), script });
+	return page({ title: plain(doc.title), description: first ? plain(first.text) : plain(doc.title), body: body.join('\n'), script, head: relMe(proofs) });
+}
+
+// rel="me" both in <head> and on the visible links: profile checkers read either.
+const relMe = proofs => proofs.map(p => `<link rel="me" href="${esc(p.target)}">\n`).join('');
+
+function proofsPage(doc) {
+	const first = doc.blocks.find(b => b.type === 'p');
+	const body = [`<h1>${inline(doc.title)}</h1>`];
+	for (const b of doc.blocks) {
+		if (b.type === 'p') { body.push(`<p>${inline(b.text)}</p>`); continue; }
+		body.push(`<h2>${inline(b.title)}</h2>`, '<ul class="links">');
+		for (const it of b.items) {
+			body.push(`<li><a class="short" rel="me" href="${esc(it.target)}">${esc(it.label)}</a>` +
+				`<p class="desc">${inline(it.text)}</p></li>`);
+		}
+		body.push('</ul>');
+	}
+	return page({ title: plain(doc.title), description: first ? plain(first.text) : plain(doc.title), body: body.join('\n'), head: relMe(doc.proofs) });
 }
 
 // The redirect: a script first (it keeps #fragment), meta refresh without one, a link when both are off.
@@ -313,14 +351,17 @@ function notFound(doc) {
 
 // ---------- the site
 
-const doc = parse(readFileSync('README.md', 'utf8'));
+const doc = parse('README.md', 'links');
+const proofs = parse('proofs/README.md', 'proofs');
 rmSync('_site', { recursive: true, force: true });
-mkdirSync('_site', { recursive: true });
-writeFileSync('_site/index.html', index(doc));
-writeFileSync('_site/404.html', notFound(doc));
+mkdirSync('_site/proofs', { recursive: true });
+writeFileSync('_site/index.html', index(doc, proofs.proofs));
+writeFileSync('_site/proofs/index.html', proofsPage(proofs));
+// the 404 lookup finds the proofs page too ("proof", "Proofs/")
+writeFileSync('_site/404.html', notFound({ links: [...doc.links, { path: 'proofs', target: short('proofs/') }] }));
 for (const l of doc.links) {
 	mkdirSync('_site/' + l.path, { recursive: true });
 	writeFileSync('_site/' + l.path + '/index.html', redirect(l));
 }
-console.log(`_site/: index.html, 404.html, ${doc.links.length} short links under ${BASE}`);
+console.log(`_site/: index.html, 404.html, proofs/ (${proofs.proofs.length} accounts), ${doc.links.length} short links under ${BASE}`);
 for (const l of doc.links) console.log(`  ${BASE}${l.path} → ${l.target}`);
