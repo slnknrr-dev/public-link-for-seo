@@ -300,7 +300,7 @@ function redirect(l) {
 }
 
 // 404: the name typed from memory → the link meant. Exact up to case, then the same letters and digits
-// (no dots or dashes: "cryptolibjs"), then the only name it begins, then one clearly nearest by edit
+// (no dots or dashes: "webcryptoapiimpljs"), then the only name it begins, then one clearly nearest by edit
 // distance; else a list to pick from.
 function notFound(doc) {
 	const links = {};
